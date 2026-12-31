@@ -32,7 +32,7 @@ Para testar o Telegram sem enviar nada, use a variável `TELEGRAM_API` com um se
 ## Configurações
 O `config.sh` do aparelho foi criado por uma versão antiga. Mudar o texto em `configurar.py` só vale para configurações novas.
 - Já estão no aparelho, e valem mais que o padrão do código: `CLIPE_SEG=15`, `ALERTA=1`, `GRAVAR=0`, `STREAM=1`. `INTERVALO` também está lá, mas não é mais usado.
-- Não estão no aparelho, então vale o padrão do código: `ANTES=5` (segundos antes do aviso), `MAXIMO=60` (tamanho máximo depois do aviso), `SO_PESSOA=1`, `ATUALIZAR=1`.
+- Não estão no aparelho, então vale o padrão do código: `ANTES=5` (segundos antes do aviso), `MAXIMO=60` (tamanho máximo depois do aviso), `SO_PESSOA=1`, `ATUALIZAR=1`, `GUARDAR_DIAS=15`, `GUARDAR_LIVRE_MB=1024`.
 - Para mudar algo que já está no `config.sh`, dê ao dono o comando `sed` para o Termux, seguido de `bash ~/cambox/iniciar.sh`.
 
 ## Como funciona o alerta.py
@@ -40,6 +40,7 @@ O `config.sh` do aparelho foi criado por uma versão antiga. Mudar o texto em `c
 - `Aviso`: um acontecimento em uma lente. Estica enquanto a pessoa estiver na imagem, até `MAXIMO`.
 - `Fita`: mantém o vídeo de cada lente aberto e guarda 180 s na memória. É isso que permite mostrar os segundos anteriores ao aviso.
 - `processar`: manda a foto na hora e o vídeo quando o acontecimento termina.
+- `guarda.py`: salva cada alerta em `guardados/` por `GUARDAR_DIAS=15`, apaga os mais antigos se houver menos de `GUARDAR_LIVRE_MB=1024` livres e nunca apaga os marcados. Trata o botão "Suspeito" e o comando `/suspeitos` por getUpdates, só da conversa `CHAT_ID`. Não junte rostos de desconhecidos num catálogo: a busca parte de um alerta marcado pelo dono.
 - `gravar_clipe`: junta vídeo e som sem recodificar. Se a `Fita` falhar na lente 1, usa RTSP.
 
 ## O que já foi descoberto nas câmeras reais

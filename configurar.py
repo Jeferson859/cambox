@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Assistente: acha a camera na rede, liga o Telegram e escreve config.sh e segredos.sh."""
-import getpass, json, os, re, secrets, shlex, socket, sys, threading, urllib.parse
+import getpass, json, os, re, secrets, shlex, shutil, socket, subprocess, sys, threading, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import alerta
@@ -156,13 +156,15 @@ def receber_token(porta=8080):
 
 def pedir_telegram():
     print("\n--- Telegram ---")
+    if shutil.which("bash"):   # o alerta ligado leria o "oi" antes daqui; o configurar.sh religa no fim
+        subprocess.run(["bash", os.path.join(D, "parar.sh")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     token, bot = receber_token()
     print(f"Bot @{bot} OK.")
     print("Agora, no Telegram, abra esse bot e mande: oi")
     while True:
         input("Depois de mandar, aperte Enter aqui...")
         try:
-            ups = alerta.telegram(token, "getUpdates", {}).get("result", [])
+            ups = alerta.telegram(token, "getUpdates", {"allowed_updates": '["message","channel_post","callback_query"]'}).get("result", [])
         except OSError:
             ups = []
         vistos = {}

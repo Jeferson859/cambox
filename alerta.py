@@ -3,6 +3,7 @@
 So usa a biblioteca padrao. As configuracoes chegam pelo ambiente (ver alerta.sh)."""
 import collections, hashlib, json, os, queue, socket, struct, subprocess, sys, threading, time
 import urllib.error, urllib.request, uuid
+import guarda
 
 E = os.environ
 D = os.path.dirname(os.path.abspath(__file__))
@@ -263,7 +264,7 @@ def ler_json(b):
         return {}
 
 
-def telegram(token, metodo, campos, arquivo=None):
+def telegram(token, metodo, campos, arquivo=None, espera=None):
     """arquivo = (campo, nome, tipo, bytes)"""
     lim = uuid.uuid4().hex
     p = [f'--{lim}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k, v in campos.items()]
@@ -277,7 +278,7 @@ def telegram(token, metodo, campos, arquivo=None):
         req = urllib.request.Request(f"{API}/bot{token}/{metodo}", b"".join(p),
                                      {"Content-Type": f"multipart/form-data; boundary={lim}"})
     try:
-        with urllib.request.urlopen(req, timeout=120 if arquivo else 20) as r:
+        with urllib.request.urlopen(req, timeout=espera or (120 if arquivo else 20)) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
         try:
@@ -408,17 +409,22 @@ def processar(c, canal, fila):
         try:
             leg = f"{NOMES.get(evento, evento)} - {nome_lente(c, canal)} - {hora}"
             foto = tirar_foto(c, canal)
+            i = guarda.novo_id(c["id"], canal)
+            bt = {"reply_markup": guarda.botao(i)} if guarda.salvar(i, leg, foto) else {}
             if foto:
-                ok = avisar({"caption": leg}, "sendPhoto", ("photo", "foto.jpg", "image/jpeg", foto))
+                ok = avisar({"caption": leg, **bt}, "sendPhoto", ("photo", "foto.jpg", "image/jpeg", foto))
             else:
-                ok = avisar({"text": leg + " (nao consegui tirar a foto)"})
+                ok = avisar({"text": leg + " (nao consegui tirar a foto)", **bt})
             log(f"[{c['id']}] alerta {'enviado' if ok else 'NAO enviado'}: {leg}")
             if seg > 0:
                 while time.monotonic() < av.fim():
                     time.sleep(0.3)
                 v = gravar_clipe(c, canal, t - antes, av.fim())
                 if v and len(v) < 50 * 1024 * 1024:
-                    avisar({"caption": leg, "supports_streaming": "true"}, "sendVideo", ("video", "clipe.mp4", "video/mp4", v))
+                    guarda.salvar(i, video=v)
+                    if (guarda.ler(i) or {}).get("suspeito"):   # ja marcou pela foto
+                        bt = {"reply_markup": guarda.botao(i, True)}
+                    avisar({"caption": leg, "supports_streaming": "true", **bt}, "sendVideo", ("video", "clipe.mp4", "video/mp4", v))
                 else:
                     log(f"[{c['id']}] sem clipe desta vez")
         except Exception as e:
@@ -543,6 +549,7 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["testar"]:
         sys.exit(0 if testar() else 1)
     log("alerta de movimento ligado")
+    guarda.ligar(telegram, avisar, log)
     for c in cameras():
         threading.Thread(target=escutar, args=(c,), daemon=True).start()
     while True:
